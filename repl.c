@@ -31,6 +31,9 @@ static char filename[256] = "init.lua";
 #define LINE_BUFFER_SIZE 512
 static char line_buf[LINE_BUFFER_SIZE + 1];
 static uint32_t line_buf_pos = 0;
+// Set when an upload line spills past the buffer, preventing its continuation
+// from being interpreted as a ^^ command.
+static bool line_spilled = false;
 
 //--- other state
 bool in_rx_script = false;
@@ -260,7 +263,7 @@ bool handle_command(char cmd) {
 void repl_handle_byte(uint8_t b) {
   if (b == '\n' || b == '\r') {
     // if (b == '\n') {
-    if (line_buf[0] == '^' && line_buf[1] == '^') {
+    if (!line_spilled && line_buf[0] == '^' && line_buf[1] == '^') {
       char c = line_buf[2];
       if (c >= 97 && c <= 122) {
         // convert lowercase to uppercase ascii
@@ -283,6 +286,7 @@ void repl_handle_byte(uint8_t b) {
       }
     }
     line_buf_pos = 0;
+    line_spilled = false;
     // ECHO
     // printf("\r\n");
     return;
@@ -293,6 +297,14 @@ void repl_handle_byte(uint8_t b) {
   //serial("%c", b);
   if (line_buf_pos < LINE_BUFFER_SIZE) {
     line_buf[line_buf_pos++] = b;
+  } else if (in_rx_script && (line_spilled || line_buf[0] != '^' || line_buf[1] != '^')) {
+    // Preserve accumulated text and continue collecting an upload line
+    // that exceeds the buffer, rather than discarding the overflow.
+    upload_append(line_buf, line_buf_pos);
+    line_spilled = true;
+    line_buf_pos = 0;
+    line_buf[line_buf_pos++] = b;
+
   } else {
     // good chance we're getting sent serialosc gibberish?
     // so let's abandon it
