@@ -27,6 +27,13 @@ enum {
 
 #define RX_BUF_LEN 256
 
+// 8x8 quads: two on the 16x8 grids, four on a 16x16.
+#define QUADS (OG_KEY_COUNT / 64)
+// What SYS_QUERY_ID answers, as on monome's grids ("monome one" on the 16x8s).
+#ifndef OG_SERIAL_ID
+#define OG_SERIAL_ID "monome one"
+#endif
+
 static uint8_t rx[RX_BUF_LEN];
 static uint16_t rx_len = 0;
 
@@ -64,16 +71,16 @@ static void send(const uint8_t *data, uint32_t len) {
 static void handle_command(const uint8_t *b) {
   switch (b[0]) {
     case SYS_QUERY: {
-      // two 8x8 led quads, two 8x8 key quads
-      const uint8_t leds[3] = {0x00, 1, 2};
-      const uint8_t keys[3] = {0x00, 2, 2};
+      // QUADS 8x8 led quads (type 1), QUADS 8x8 key quads (type 2)
+      const uint8_t leds[3] = {0x00, 1, QUADS};
+      const uint8_t keys[3] = {0x00, 2, QUADS};
       send(leds, 3);
       send(keys, 3);
       return;
     }
     case SYS_QUERY_ID: {
       uint8_t packet[33] = {0x01};
-      strcpy((char *)&packet[1], "monome one");
+      strcpy((char *)&packet[1], OG_SERIAL_ID);
       send(packet, sizeof(packet));
       return;
     }
@@ -88,9 +95,12 @@ static void handle_command(const uint8_t *b) {
     case LED_ALL_ON: og_grid_led_all(15); break;
     case LED_MAP: {
       const uint8_t x_off = b[1] & 0x8;
-      if (b[2] & 0x8) return;  // only one quad row on a 16x8 grid
+      const uint8_t y_off = b[2] & 0x8;
+      if (y_off >= OG_GRID_H) return;  // the second quad row only on a 16x16
       for (uint8_t y = 0; y < 8; y++) {
-        for (uint8_t x = 0; x < 8; x++) og_grid_led(x_off + x, y, ((b[3 + y] >> x) & 1) * 15);
+        for (uint8_t x = 0; x < 8; x++) {
+          og_grid_led(x_off + x, y_off + y, ((b[3 + y] >> x) & 1) * 15);
+        }
       }
       break;
     }
@@ -100,8 +110,9 @@ static void handle_command(const uint8_t *b) {
       break;
     }
     case LED_COL: {
-      if (b[2] & 0x8) return;
-      for (uint8_t i = 0; i < 8; i++) og_grid_led(b[1], i, ((b[3] >> i) & 1) * 15);
+      const uint8_t y_off = b[2] & 0x8;
+      if (y_off >= OG_GRID_H) return;
+      for (uint8_t i = 0; i < 8; i++) og_grid_led(b[1], y_off + i, ((b[3] >> i) & 1) * 15);
       break;
     }
     case LED_INTENSITY: og_grid_set_intensity(b[1]); return;
@@ -109,12 +120,13 @@ static void handle_command(const uint8_t *b) {
     case LED_LEVEL_ALL: og_grid_led_all(b[1]); break;
     case LED_LEVEL_MAP: {
       const uint8_t x_off = b[1] & 0x8;
-      if (b[2] & 0x8) return;
+      const uint8_t y_off = b[2] & 0x8;
+      if (y_off >= OG_GRID_H) return;
       for (uint8_t y = 0; y < 8; y++) {
         for (uint8_t i = 0; i < 4; i++) {
           const uint8_t z = b[3 + y * 4 + i];
-          og_grid_led(x_off + i * 2, y, z >> 4);
-          og_grid_led(x_off + i * 2 + 1, y, z & 0xF);
+          og_grid_led(x_off + i * 2, y_off + y, z >> 4);
+          og_grid_led(x_off + i * 2 + 1, y_off + y, z & 0xF);
         }
       }
       break;
@@ -128,10 +140,11 @@ static void handle_command(const uint8_t *b) {
       break;
     }
     case LED_LEVEL_COL: {
-      if (b[2] & 0x8) return;
+      const uint8_t y_off = b[2] & 0x8;
+      if (y_off >= OG_GRID_H) return;
       for (uint8_t i = 0; i < 4; i++) {
-        og_grid_led(b[1], i * 2, b[3 + i] >> 4);
-        og_grid_led(b[1], i * 2 + 1, b[3 + i] & 0xF);
+        og_grid_led(b[1], y_off + i * 2, b[3 + i] >> 4);
+        og_grid_led(b[1], y_off + i * 2 + 1, b[3 + i] & 0xF);
       }
       break;
     }

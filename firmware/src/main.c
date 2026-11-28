@@ -76,8 +76,11 @@
 
 #define BOOTSEL_POLL_MS 100
 #define BOOTSEL_HOLD_MS 2000
-// After power-up, a BOOT press within this window means "clean boot".
-#define BOOT_WINDOW_MS 1000
+// After power-up, a BOOT press within this window means "clean boot". A board
+// whose BOOT button can't be reached sets it to 0 in board.h (no window).
+#ifndef OG_BOOT_WINDOW_MS
+#define OG_BOOT_WINDOW_MS 1000
+#endif
 
 // LED mirror for diii's virtual grid: at most one frame per this interval.
 #define MIRROR_INTERVAL_MS 33
@@ -169,9 +172,10 @@ static bool bootsel_pressed_early(void) {
 // means "clean boot": iii mode with init.lua skipped, so a script that hangs
 // at startup can't lock you out of the REPL.
 static bool boot_button_window(void) {
+  if (OG_BOOT_WINDOW_MS == 0) return false;
   og_status_set_base(OG_COLOR_BOOT_WINDOW);
   og_status_task();
-  const absolute_time_t until = make_timeout_time_ms(BOOT_WINDOW_MS);
+  const absolute_time_t until = make_timeout_time_ms(OG_BOOT_WINDOW_MS);
   while (!time_reached(until)) {
     if (bootsel_pressed_early()) return true;
     sleep_ms(10);
@@ -323,7 +327,7 @@ static void vm_handle_grid_key(uint8_t x, uint8_t y, uint8_t z) {
 
 static bool mirror_on = false;
 
-// Send the LED frame as "^^grid(<128 hex levels>)", diii's event-line format.
+// Send the LED frame as "^^grid(<one hex level per key>)", diii's event-line format.
 static void mirror_task(void) {
   static absolute_time_t next;
   if (!mirror_on) return;
@@ -366,7 +370,11 @@ void device_task() {
   og_midi_monitor_task();
 }
 
-const char *device_id() { return "grid"; }
+// What scripts see as device_id(); monome's grids say which one they are.
+#ifndef OG_DEVICE_ID
+#define OG_DEVICE_ID "grid"
+#endif
+const char *device_id() { return OG_DEVICE_ID; }
 const char *device_version() { return DEVICE_VERSION; }
 // USB manufacturer and product. Serial mode keeps monome's "monome" / "grid",
 // which serialosc and norns look for; iii mode is parterre's own (og-0.3.14;
