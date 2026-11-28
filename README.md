@@ -13,9 +13,10 @@ It runs on **FREEPOET's [Open Grid](https://github.com/FreepoetOfficial/Open-Gri
 kit** today: two 8×8 FREEPOET keypad boards, an RP2040-Zero and a printed case.
 This repository started as a fork of theirs, and their hardware build is kept
 below. The firmware reaches the keys and LEDs through a small hardware layer
-(`firmware/boards/`), so other grids can become further boards; builds for
-monome's grid 2022, one and zero are planned (see the
-[roadmap](docs/MULTIMODE-ROADMAP.md), M10).
+(`firmware/boards/`), so other grids can become further boards. Builds for
+monome's grid 2022, one and zero exist (boards `grid_2022`, `grid_one`,
+`grid_zero`) but haven't been tried on a grid yet, so they aren't in the
+releases (see the [roadmap](docs/MULTIMODE-ROADMAP.md), M10).
 
 - Page: [vfmod.com/parterre](https://vfmod.com/parterre/), by Voltage Foundry Modular
 - Manual: [docs/manual/Manual.md](docs/manual/Manual.md)
@@ -24,9 +25,10 @@ monome's grid 2022, one and zero are planned (see the
   [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)
 
 > **Unofficial firmware.** parterre is not made, tested or supported by
-> monome. On a monome grid, use it at your own risk: changing firmware
-> **erases the scripts stored on the grid** in either direction, so back them
-> up first (greenhouse: device ▾ → backup). monome's own firmware, with both
+> monome. On a monome grid, use it at your own risk and **back up the scripts
+> stored on the grid first** (greenhouse: device ▾ → backup). monome's firmware
+> v1.1.3 keeps its files where parterre does, so switching should keep them;
+> from older versions, switching erases them. monome's own firmware, with both
 > iii and the monome serial mode, is at
 > [monome/iii releases](https://github.com/monome/iii/releases/latest)
 > (`iii-grid-2022.uf2`, `iii-grid-one.uf2`, `iii-grid-zero.uf2`), installed as
@@ -93,6 +95,8 @@ Besides iii's own API, parterre has two sets of calls (`help()` lists them):
 | `pt_led(r,g,b)`                             | status LED color (0-255); `pt_led()` returns it to the mode color               |
 | `pt_keypads()`                              | bitmask of the keypad boards that answer (Open Grid kit)                        |
 | `pt_i2c_stats(reset)`                       | keypad bus: clock, scans/s, scan and LED write times, failed transfers          |
+| `pt_key_adc(x,y)`                           | monome grids: a key's last ADC reading (0-4095, lower when pressed)             |
+| `pt_grid_stats(reset)`                      | monome grids: key scans/s, skipped samples, LED writes and failures             |
 | `gh_mem(quiet)`                             | C heap: prints KB, returns `free, largest, used, peak, total, high_water` bytes |
 | `gh_key(x,y,z)`                             | a key event, as if pressed on the grid                                          |
 | `gh_mirror(on)`                             | streams the LEDs as `^^grid(...)` lines (greenhouse's grid view)                |

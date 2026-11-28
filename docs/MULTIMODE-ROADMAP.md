@@ -87,7 +87,8 @@ Builds: ~323 KB flash, ~32 KB static RAM, **223 KB heap** (~220 KB with iii's de
     a host connects). `src/watchdog.c`.
 - **Lua grid API** identical to monome's iii grids (`event_grid`, `grid_led`, `grid_led_all`,
   `grid_led_get`, `grid_intensity`, `grid_refresh`, `grid_size_x/y`), so existing iii grid
-  scripts run unchanged. `device_id()` returns `"grid"` for the same reason.
+  scripts run unchanged. `device_id()` returns `"grid"` for the same reason (on monome's grids,
+  what their stock firmware returns: `"grid"`, `"grid one"`, `"grid zero"`).
 - ✅ **Names (parterre-0.4.0)**: versions `parterre-X.Y.Z` (were `og-X.Y.Z`), UF2s
   `parterre-X.Y.Z-<board>.uf2`, source in `firmware/` with the grid hardware behind
   `src/grid_hw.h` (`boards/open_grid/` today; monome's grids next, M10), build options `PT_*`. The
@@ -99,13 +100,15 @@ Builds: ~323 KB flash, ~32 KB static RAM, **223 KB heap** (~220 KB with iii's de
   | ---------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------- |
   | `pt_set_mode(m)`       | 0 = iii, 1 = monome serial; saves and reboots                                        |
   | `pt_keypads()`         | bitmask of keypad boards online                                                      |
+  | `pt_key_adc(x,y)`      | monome grids: a key's last ADC reading (0–4095; pressed < 0xd00, released > 0xf00)    |
+  | `pt_grid_stats(reset)` | monome grids: key scans/s, skipped samples, LED writes and failures                  |
   | `gh_mem(quiet)`        | C heap: prints KB, returns bytes `free, largest, used, peak, total, high_water`      |
   | `gh_key(x,y,z)`        | inject a key event through the same queue as real keys                               |
   | `pt_led(r,g,b)`        | status LED color 0–255; `pt_led()` returns it to the mode color                      |
-  | `gh_mirror(on)`        | stream LED frames as `^^grid(<128 hex levels>)`, ≤ 30 fps, for diii                  |
+  | `gh_mirror(on)`        | stream LED frames as `^^grid(<one hex level per key>)`, ≤ 30 fps, for diii           |
   | `gh_dump_file(f)`      | print file `f` as base64 lines, then `size crc32`; for diii's backup                 |
   | `gh_rename_file(a, b)` | rename file `a` to `b` in one atomic step (replaces `b`); for diii's rename          |
-  | `gh_board()`           | board the build is for (`xiao_rp2040`, `rp2040_zero`); for diii's update dialog      |
+  | `gh_board()`           | board the build is for (`xiao_rp2040`, `rp2040_zero`, `grid_2022`, …); for updates    |
   | `gh_midi_monitor(on)`  | report MIDI in/out as `^^midi(i                                                      | o,b1,b2,b3)` lines; for diii's MIDI monitor |
   | `gh_midi_counts(on)`   | MIDI in/out totals and clock tempo as `^^midic(in,out,bpm x10)`, ≤ 2/s, when changed |
 
@@ -130,6 +133,10 @@ Builds: ~323 KB flash, ~32 KB static RAM, **223 KB heap** (~220 KB with iii's de
   and the 1 s hold only ends after 60 ms of reads that all see it released (failed reads count as
   held). Single raw reads let one bounce cut the hold short, so the script ran anyway.
 - serial mode mirrors monome's iii-grid-2022 command set (and fixes three small bugs found there).
+- **monome's grids** (parterre-0.4.7, built but not yet tried on one): boards `grid_2022`,
+  `grid_one`, `grid_zero` in `boards/monome_grid/`, ported from monome's sources; 16×16 in serial
+  mode and the boot patterns for the zero; `device_id()` per grid as on stock. Details and test
+  status in M10.
 
 ### 1.4 Building
 
@@ -505,6 +512,30 @@ happen). Unofficial; monome's own UF2s stay the way back (README, COMPATIBILITY.
 **Done (0.4.0):** the hardware sits behind `firmware/src/grid_hw.h`; `boards/open_grid/` is the
 first family; `midi_uart.c` is off on boards without `OG_MIDI_TX_PIN`; versions and UF2 names no
 longer name the Open Grid.
+
+**Built, not yet tried on a grid (parterre-0.4.7, 2026-11-28):** `boards/monome_grid/`, boards
+`grid_2022`, `grid_one`, `grid_zero` (PlatformIO envs of the same names, `PICO_BOARD` pico), ported
+from tehn's v1.1.3 sources:
+
+- Keys as stock: ADC free-running in round robin (clkdiv 10000, ~200 µs per sample for the mux to
+  settle), thresholds 0xd00/0xf00, the FIFO interrupt on core 1 from RAM, events to
+  `og_hw_scan` through a ring. One change: a late interrupt (FIFO overflow or more than one
+  sample, e.g. core 1 locked out by a flash write) skips the sample instead of guessing its
+  input, which stock can misattribute to the other half. The zero sets up only GPIO26 for the
+  ADC, as stock does.
+- LEDs as stock: 2022 IS31FL3731 at 0x74 with the 16×16 gamma table; one IS31FL3729 at 0x34, zero
+  two at 0x34/0x37, intensity as global current. Writes have a 10 ms timeout, a failed one is
+  resent with the next frame, and the bus is cleared at boot.
+- 16×16 in the common code: serial mode answers 4 quads and "monome zero", and takes the second
+  quad row in `LED_MAP`/`LED_COL`/`LED_LEVEL_MAP`/`LED_LEVEL_COL`; boot patterns centered.
+- Per board: `device_id()` as stock (`grid`, `grid one`, `grid zero`), no BOOT window
+  (`OG_BOOT_WINDOW_MS 0`). Lua `pt_key_adc(x,y)` (a key's last ADC reading) and
+  `pt_grid_stats()` (scans/s, skipped samples, LED write failures) for testing from afar.
+- **Files:** stock v1.1.3 pins the status sector at 0x80000 too (our flash-offset patch, merged
+  upstream as #15), with the same `flash.c`/`fs.c` and littlefs (`e3eefe8`), so moving between
+  stock v1.1.3 and parterre should keep the files and the mode. From stock v1.1.2 or older they
+  are erased. Not yet confirmed on a grid: back up anyway.
+- Not in `make dist`/releases until tested (BOARDS in the Makefile).
 
 **What a port needs** (read from tehn's iii-grid-2022/-one/-zero, 2026-11-12, GPL-3.0 like
 ours; each is one `main.c` of ~850 lines plus USB descriptors):
