@@ -62,13 +62,17 @@ nothing in serial mode is parterre-specific.
 
 ## Moving between monome's firmware and parterre
 
-Either way, **the scripts on the grid are erased**: parterre keeps its files
-at a fixed place in flash (so its own updates keep them), monome's firmware
-right after the program, and iii formats the file system when it doesn't find
-one. Back up first (greenhouse: device ▾ → backup) and restore afterwards
+parterre keeps its files at a fixed place in flash (so its own updates keep
+them). monome's firmware does the same from v1.1.3 on, at the same place and
+in the same format, so switching between v1.1.3 and parterre should keep the
+scripts (not yet confirmed on a grid). Older monome firmware keeps them right
+after the program; iii formats the file system when it doesn't find one there,
+so switching from or to those **erases the scripts**. Either way, back up
+first (greenhouse: device ▾ → backup) and restore afterwards if needed
 (device ▾ → restore).
 
-- **To parterre** (once there are builds for monome's grids): download the
+- **To parterre** (builds `grid_2022`, `grid_one`, `grid_zero`; the grid 2022
+  one has been tried and works, the other two wait for a tester): download the
   UF2 for your grid from [parterre's releases](https://github.com/VoltageFoundryMod/parterre/releases),
   put the grid in bootloader mode (greenhouse: device ▾ → bootloader; or as in
   monome's [instructions](https://monome.org/docs/iii/)), and drag the UF2

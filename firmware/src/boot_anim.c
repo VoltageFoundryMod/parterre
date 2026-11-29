@@ -64,7 +64,9 @@ void og_boot_anim_particles(void (*idle)(void)) {
     if (f < 3) {  // the flash at the center
       const uint8_t z = (uint8_t)(15 - f * 4);
       for (int dy = -1; dy <= 1; dy++) {
-        for (int dx = -1; dx <= 2; dx++) og_grid_led((uint8_t)(7 + dx), (uint8_t)(3 + dy), z);
+        for (int dx = -1; dx <= 2; dx++) {
+          og_grid_led((uint8_t)(OG_GRID_W / 2 - 1 + dx), (uint8_t)(OG_GRID_H / 2 - 1 + dy), z);
+        }
       }
     }
     // Sparks dim as they fly, so the burst dies out before the edges.
@@ -100,7 +102,7 @@ void og_boot_anim_plasma(void (*idle)(void)) {
     for (uint8_t y = 0; y < OG_GRID_H; y++) {
       for (uint8_t x = 0; x < OG_GRID_W; x++) {
         const float fx = (float)x, fy = (float)y;
-        const float dx = fx - 7.5f - 4.0f * sinf(t * 0.7f), dy = fy - 3.5f;
+        const float dx = fx - 7.5f - 4.0f * sinf(t * 0.7f), dy = fy - (OG_GRID_H - 1) / 2.0f;
         const float v = sinf(fx * 0.45f + t) + sinf(fy * 0.6f - t * 0.8f) +
                         sinf((fx + fy) * 0.3f + t * 1.3f) +
                         sinf(sqrtf(dx * dx + dy * dy) * 0.7f - t);

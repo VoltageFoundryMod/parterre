@@ -13,8 +13,10 @@ It runs on **FREEPOET's [Open Grid](https://github.com/FreepoetOfficial/Open-Gri
 kit** today: two 8×8 FREEPOET keypad boards, an RP2040-Zero and a printed case.
 This repository started as a fork of theirs, and their hardware build is kept
 below. The firmware reaches the keys and LEDs through a small hardware layer
-(`firmware/boards/`), so other grids can become further boards; builds for
-monome's grid 2022, one and zero are planned (see the
+(`firmware/boards/`), so other grids can become further boards. It also
+builds for **monome's grids**: the grid 2022 build has been tried on a grid
+and works; the grid one and zero builds are waiting for a tester (see
+[On a monome grid](#on-a-monome-grid-what-parterre-adds-to-stock-iii) and the
 [roadmap](docs/MULTIMODE-ROADMAP.md), M10).
 
 - Page: [vfmod.com/parterre](https://vfmod.com/parterre/), by Voltage Foundry Modular
@@ -24,9 +26,10 @@ monome's grid 2022, one and zero are planned (see the
   [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)
 
 > **Unofficial firmware.** parterre is not made, tested or supported by
-> monome. On a monome grid, use it at your own risk: changing firmware
-> **erases the scripts stored on the grid** in either direction, so back them
-> up first (greenhouse: device ▾ → backup). monome's own firmware, with both
+> monome. On a monome grid, use it at your own risk and **back up the scripts
+> stored on the grid first** (greenhouse: device ▾ → backup). monome's firmware
+> v1.1.3 keeps its files where parterre does, so switching should keep them;
+> from older versions, switching erases them. monome's own firmware, with both
 > iii and the monome serial mode, is at
 > [monome/iii releases](https://github.com/monome/iii/releases/latest)
 > (`iii-grid-2022.uf2`, `iii-grid-one.uf2`, `iii-grid-zero.uf2`), installed as
@@ -55,9 +58,40 @@ which norns and serialosc look for.
   after a crash loop.
 - **TRS MIDI out** (DIY): play hardware synths with a jack and two resistors.
 - **Boards**: the kit's RP2040-Zero, and a Seeed XIAO RP2040 for a breadboard.
+  monome's grids too: see below.
 
 **Status: released** (parterre-0.4.0), tested on the Open Grid kit. What's
 next: [docs/MULTIMODE-ROADMAP.md](docs/MULTIMODE-ROADMAP.md).
+
+## On a monome grid: what parterre adds to stock iii
+
+| Grid      | Board       | Status                                       |
+| --------- | ----------- | -------------------------------------------- |
+| grid 2022 | `grid_2022` | tried on a grid (parterre-0.4.7): works      |
+| grid one  | `grid_one`  | builds; waiting for a tester                 |
+| grid zero | `grid_zero` | builds (16×16); waiting for a tester         |
+
+monome's own firmware already runs iii and the monome serial mode, and several
+of parterre's iii fixes are part of it since v1.1.3: scripts and uploads that
+stream instead of needing a copy in memory, out of memory as a Lua error
+instead of a reboot, a bigger serial buffer, and files kept at a fixed place
+in flash. Compared with stock v1.1.3, parterre adds:
+
+| Area           | Stock iii v1.1.3                         | parterre                                                                                                       |
+| -------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Lua speed      | interpreter runs from flash              | interpreter loop and core 1 run from RAM: pure Lua ~1.8× faster, MIDI-heavy paths ~40% cheaper ([benchmarks](docs/BENCHMARKS.md)) |
+| Big scripts    | compiled on every load                   | scripts of 8 KB or more load from cached bytecode (`name.luac`): faster boot, ≥12 KB lower peak for kria       |
+| Uploads        | a big upload over a running script can fail for memory; lines over 512 bytes are cut | the script stops and the upload compiles alone; long lines are kept (that fix sent upstream, PR #16) |
+| Stack          | core 0 shares its stack area with core 1 | core 0 (Lua) gets 8 KB of its own, so deep Lua can't corrupt core 1                                           |
+| Hangs          | a stuck script needs a replug            | watchdog: restarts after 8 s, skips `init.lua` after a crash loop                                             |
+| greenhouse     | console and editor                       | live grid view (LEDs and keys), exact backups, atomic renames, MIDI monitor, firmware updates from the browser |
+| Before a reset | LEDs keep their last frame               | LEDs blanked before the bootloader or a reboot                                                                 |
+| Key scan       | a late reading can land on the wrong half | late readings skipped                                                                                         |
+| Diagnostics    | `mem()`                                  | `gh_mem()` (C heap), `pt_key_adc(x,y)`, `pt_grid_stats()`                                                     |
+
+Scripts written for monome's grids run unchanged: same Lua API, same
+`device_id()`, same USB IDs. Switching from or to stock v1.1.3 should keep
+your scripts, but back them up first (see the note above).
 
 ## Two modes: iii and monome serial
 
@@ -93,6 +127,8 @@ Besides iii's own API, parterre has two sets of calls (`help()` lists them):
 | `pt_led(r,g,b)`                             | status LED color (0-255); `pt_led()` returns it to the mode color               |
 | `pt_keypads()`                              | bitmask of the keypad boards that answer (Open Grid kit)                        |
 | `pt_i2c_stats(reset)`                       | keypad bus: clock, scans/s, scan and LED write times, failed transfers          |
+| `pt_key_adc(x,y)`                           | monome grids: a key's last ADC reading (0-4095, lower when pressed)             |
+| `pt_grid_stats(reset)`                      | monome grids: key scans/s, skipped samples, LED writes and failures             |
 | `gh_mem(quiet)`                             | C heap: prints KB, returns `free, largest, used, peak, total, high_water` bytes |
 | `gh_key(x,y,z)`                             | a key event, as if pressed on the grid                                          |
 | `gh_mirror(on)`                             | streams the LEDs as `^^grid(...)` lines (greenhouse's grid view)                |

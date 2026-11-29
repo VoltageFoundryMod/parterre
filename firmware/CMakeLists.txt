@@ -10,8 +10,9 @@ set(CMAKE_CXX_STANDARD 17)
 # grid hardware: board.h (size, pins) and an implementation of src/grid_hw.h.
 # The name is what gh_board() reports and what the UF2 is named after.
 
-set(PT_BOARD "rp2040_zero" CACHE STRING "Target board: rp2040_zero or xiao_rp2040")
-set_property(CACHE PT_BOARD PROPERTY STRINGS rp2040_zero xiao_rp2040)
+set(PT_BOARD "rp2040_zero" CACHE STRING
+        "Target board: rp2040_zero, xiao_rp2040, grid_2022, grid_one or grid_zero")
+set_property(CACHE PT_BOARD PROPERTY STRINGS rp2040_zero xiao_rp2040 grid_2022 grid_one grid_zero)
 
 if (PT_BOARD STREQUAL "rp2040_zero")
     set(PICO_BOARD waveshare_rp2040_zero)
@@ -21,14 +22,28 @@ elseif (PT_BOARD STREQUAL "xiao_rp2040")
     set(PICO_BOARD seeed_xiao_rp2040)
     set(PT_BOARD_FAMILY open_grid)
     set(PT_BOARD_DEFINE OG_BOARD_XIAO_RP2040)
+# monome's iii grids (unofficial): a Pico-like RP2040 with 2 MB flash at clk/2,
+# as monome builds them
+elseif (PT_BOARD STREQUAL "grid_2022")
+    set(PICO_BOARD pico)
+    set(PT_BOARD_FAMILY monome_grid)
+    set(PT_BOARD_DEFINE OG_BOARD_GRID_2022)
+elseif (PT_BOARD STREQUAL "grid_one")
+    set(PICO_BOARD pico)
+    set(PT_BOARD_FAMILY monome_grid)
+    set(PT_BOARD_DEFINE OG_BOARD_GRID_ONE)
+elseif (PT_BOARD STREQUAL "grid_zero")
+    set(PICO_BOARD pico)
+    set(PT_BOARD_FAMILY monome_grid)
+    set(PT_BOARD_DEFINE OG_BOARD_GRID_ZERO)
 else ()
-    message(FATAL_ERROR "Unknown PT_BOARD '${PT_BOARD}' (use rp2040_zero or xiao_rp2040)")
+    message(FATAL_ERROR "Unknown PT_BOARD '${PT_BOARD}' (use rp2040_zero, xiao_rp2040, grid_2022, grid_one or grid_zero)")
 endif ()
 set(PT_BOARD_DIR ${CMAKE_CURRENT_LIST_DIR}/boards/${PT_BOARD_FAMILY})
 
 # 400 kHz since parterre-0.4.2 (measured on the kit; 1 MHz loses the keypads, see BENCHMARKS.md)
 set(PT_I2C_DEFAULT_HZ 400000)
-set(PT_I2C_HZ ${PT_I2C_DEFAULT_HZ} CACHE STRING "Keypad I2C clock in Hz (open_grid)")
+set(PT_I2C_HZ ${PT_I2C_DEFAULT_HZ} CACHE STRING "Grid I2C clock in Hz (keypads, or monome LED drivers)")
 math(EXPR PT_I2C_KHZ "${PT_I2C_HZ} / 1000")
 option(PT_LUA_VM_IN_RAM "Run the Lua interpreter loop (luaV_execute, ~11 KB) from RAM; costs that much heap" ON)
 option(PT_FAST_CLOCK "Run at 200 MHz (officially supported on RP2040 since pico-sdk 2.1) instead of 125 MHz" OFF)
@@ -86,6 +101,9 @@ target_include_directories(lfs PUBLIC ${THIRD_PARTY}/littlefs)
 # the board family's grid hardware
 if (PT_BOARD_FAMILY STREQUAL "open_grid")
     set(PT_BOARD_SOURCES ${PT_BOARD_DIR}/grid_hw.c ${PT_BOARD_DIR}/keypad.c)
+elseif (PT_BOARD_FAMILY STREQUAL "monome_grid")
+    set(PT_BOARD_SOURCES ${PT_BOARD_DIR}/grid_hw.c)
+    set(PT_BOARD_LIBS hardware_adc)
 endif ()
 
 set(III_SOURCES
@@ -170,6 +188,7 @@ target_link_libraries(parterre PRIVATE
         hardware_sync
         hardware_uart
         tinyusb_device
+        ${PT_BOARD_LIBS}
 )
 
 # heap_stats.c tracks the heap high-water mark by wrapping newlib's _sbrk
@@ -185,5 +204,5 @@ target_link_options(parterre PRIVATE "LINKER:--wrap=rom_reset_usb_boot")
 pico_enable_stdio_usb(parterre 0)
 pico_enable_stdio_uart(parterre 0)
 pico_set_program_name(parterre "parterre")
-pico_set_program_version(parterre "parterre-0.4.6")
+pico_set_program_version(parterre "parterre-0.4.7")
 pico_add_extra_outputs(parterre)

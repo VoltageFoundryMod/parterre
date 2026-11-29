@@ -52,6 +52,7 @@ help:
 	@echo   make iii-patches          export them as patches for tehn/iii into dist/patches/iii
 	@echo   make iii-pull-upstream    merge the latest tehn/iii main into third_party/iii
 	@echo Options: BOARD=rp2040_zero  PORT=8080  DIII_DIR=../greenhouse
+	@echo monome grids, unofficial and not released yet: BOARD=grid_2022, grid_one or grid_zero
 
 firmware:
 	$(PIO) run -e $(BOARD)
