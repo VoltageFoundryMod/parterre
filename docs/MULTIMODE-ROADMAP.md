@@ -133,7 +133,7 @@ Builds: ~323 KB flash, ~32 KB static RAM, **223 KB heap** (~220 KB with iii's de
   and the 1 s hold only ends after 60 ms of reads that all see it released (failed reads count as
   held). Single raw reads let one bounce cut the hold short, so the script ran anyway.
 - serial mode mirrors monome's iii-grid-2022 command set (and fixes three small bugs found there).
-- **monome's grids** (parterre-0.4.7, built but not yet tried on one): boards `grid_2022`,
+- **monome's grids** (parterre-0.4.7; grid 2022 tried and working, one and zero not yet tried): boards `grid_2022`,
   `grid_one`, `grid_zero` in `boards/monome_grid/`, ported from monome's sources; 16×16 in serial
   mode and the boot patterns for the zero; `device_id()` per grid as on stock. Details and test
   status in M10.
@@ -513,7 +513,8 @@ happen). Unofficial; monome's own UF2s stay the way back (README, COMPATIBILITY.
 first family; `midi_uart.c` is off on boards without `OG_MIDI_TX_PIN`; versions and UF2 names no
 longer name the Open Grid.
 
-**Built, not yet tried on a grid (parterre-0.4.7, 2026-11-28):** `boards/monome_grid/`, boards
+**grid 2022 works (parterre-0.4.7, tried by a tester 2026-11-29); grid one and zero built, not yet
+tried (2026-11-28):** `boards/monome_grid/`, boards
 `grid_2022`, `grid_one`, `grid_zero` (PlatformIO envs of the same names, `PICO_BOARD` pico), ported
 from tehn's v1.1.3 sources:
 
@@ -535,7 +536,7 @@ from tehn's v1.1.3 sources:
   upstream as #15), with the same `flash.c`/`fs.c` and littlefs (`e3eefe8`), so moving between
   stock v1.1.3 and parterre should keep the files and the mode. From stock v1.1.2 or older they
   are erased. Not yet confirmed on a grid: back up anyway.
-- Not in `make dist`/releases until tested (BOARDS in the Makefile).
+- Not in `make dist`/releases yet (BOARDS in the Makefile); test builds on PR #1.
 
 **What a port needs** (read from tehn's iii-grid-2022/-one/-zero, 2026-11-12, GPL-3.0 like
 ours; each is one `main.c` of ~850 lines plus USB descriptors):

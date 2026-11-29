@@ -71,8 +71,8 @@ so switching from or to those **erases the scripts**. Either way, back up
 first (greenhouse: device ▾ → backup) and restore afterwards if needed
 (device ▾ → restore).
 
-- **To parterre** (builds `grid_2022`, `grid_one`, `grid_zero` exist but
-  aren't released until they have been tried on a grid): download the
+- **To parterre** (builds `grid_2022`, `grid_one`, `grid_zero`; the grid 2022
+  one has been tried and works, the other two wait for a tester): download the
   UF2 for your grid from [parterre's releases](https://github.com/VoltageFoundryMod/parterre/releases),
   put the grid in bootloader mode (greenhouse: device ▾ → bootloader; or as in
   monome's [instructions](https://monome.org/docs/iii/)), and drag the UF2
