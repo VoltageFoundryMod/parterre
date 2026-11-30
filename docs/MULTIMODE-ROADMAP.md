@@ -536,7 +536,7 @@ from tehn's v1.1.3 sources:
   upstream as #15), with the same `flash.c`/`fs.c` and littlefs (`e3eefe8`), so moving between
   stock v1.1.3 and parterre should keep the files and the mode. From stock v1.1.2 or older they
   are erased. Not yet confirmed on a grid: back up anyway.
-- Not in `make dist`/releases yet (BOARDS in the Makefile); test builds on PR #1.
+- In `make dist` and the releases since parterre-0.4.7 (assets `parterre-X.Y.Z-grid_2022.uf2` etc.).
 
 **What a port needs** (read from tehn's iii-grid-2022/-one/-zero, 2026-11-12, GPL-3.0 like
 ours; each is one `main.c` of ~850 lines plus USB descriptors):
