@@ -81,7 +81,7 @@ in flash. Compared with stock v1.1.3, parterre adds:
 | -------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | Lua speed      | interpreter runs from flash              | interpreter loop and core 1 run from RAM: pure Lua ~1.8× faster, MIDI-heavy paths ~40% cheaper ([benchmarks](docs/BENCHMARKS.md)) |
 | Big scripts    | compiled on every load                   | scripts of 8 KB or more load from cached bytecode (`name.luac`): faster boot, ≥12 KB lower peak for kria       |
-| Uploads        | a big upload over a running script can fail for memory; lines over 512 bytes are cut | the script stops and the upload compiles alone; long lines are kept (that fix sent upstream, PR #16) |
+| Uploads        | a big upload over a running script can fail for memory; lines over 512 bytes are cut | the script stops and the upload compiles alone; long lines are kept (that fix merged upstream, PR #16) |
 | Stack          | core 0 shares its stack area with core 1 | core 0 (Lua) gets 8 KB of its own, so deep Lua can't corrupt core 1                                           |
 | Hangs          | a stuck script needs a replug            | watchdog: restarts after 8 s, skips `init.lua` after a crash loop                                             |
 | greenhouse     | console and editor                       | live grid view (LEDs and keys), exact backups, atomic renames, MIDI monitor, firmware updates from the browser |

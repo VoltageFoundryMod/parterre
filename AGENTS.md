@@ -75,7 +75,7 @@ Agents can build but can't run anything on the device. The maintainer flashes an
 ## Conventions
 
 - **Releases**: pushing an annotated tag `vX.Y.Z` (matching `parterre-X.Y.Z` in main.c and
-  CMakeLists.txt) runs `.github/workflows/release.yml`, which builds both boards and creates the
+  CMakeLists.txt) runs `.github/workflows/release.yml`, which builds every board in `BOARDS` and creates the
   GitHub release with the UF2s; the tag's subject is the title, its body the description.
   `make release` is the manual fallback. greenhouse's firmware dialog offers the release to devices on
   older versions. Ask the maintainer first.

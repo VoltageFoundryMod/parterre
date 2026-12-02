@@ -1,4 +1,3 @@
-#include <string.h>
 #include "hardware/watchdog.h"
 #include "pico/bootrom.h"
 
@@ -32,8 +31,8 @@ static char filename[256] = "init.lua";
 #define LINE_BUFFER_SIZE 512
 static char line_buf[LINE_BUFFER_SIZE + 1];
 static uint32_t line_buf_pos = 0;
-// the line coming in went on past the buffer, in an upload: its start is in
-// the upload already, so what's left of it is never a command
+// Set when an upload line spills past the buffer, preventing its continuation
+// from being interpreted as a ^^ command.
 static bool line_spilled = false;
 
 //--- other state
@@ -233,9 +232,10 @@ bool handle_command(char cmd) {
     if (fs_file_open(&rfile, filename, LFS_O_RDONLY) == 0) {
       const unsigned int sz = (unsigned int)fs_file_size(&rfile);
       if (sz > 0) {
-        // in pieces, as it is: a whole copy in RAM can fail while a big
-        // script runs, and as serial()'s format a '%' in the file was
-        // taken for a conversion. Up to the '\0' uploads end with
+        // Stream the file in chunks to avoid allocating space for the
+        // entire file. serial_tx() sends '%' bytes literally, unlike
+        // serial(), which treats them as format specifiers. Stop at '\0',
+        // the terminator used by uploaded files.
         static uint8_t piece[256];
         int32_t n;
         while ((n = fs_file_read(&rfile, piece, sizeof piece)) > 0) {
@@ -298,13 +298,13 @@ void repl_handle_byte(uint8_t b) {
   if (line_buf_pos < LINE_BUFFER_SIZE) {
     line_buf[line_buf_pos++] = b;
   } else if (in_rx_script && (line_spilled || line_buf[0] != '^' || line_buf[1] != '^')) {
-    // a line longer than the buffer, in an upload (a long table in a
-    // preset, say): what's gathered goes into the upload and the line
-    // carries on, instead of being lost
+    // Preserve accumulated text and continue collecting an upload line
+    // that exceeds the buffer, rather than discarding the overflow.
     upload_append(line_buf, line_buf_pos);
     line_spilled = true;
     line_buf_pos = 0;
     line_buf[line_buf_pos++] = b;
+
   } else {
     // good chance we're getting sent serialosc gibberish?
     // so let's abandon it
