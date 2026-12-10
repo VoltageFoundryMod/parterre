@@ -524,6 +524,19 @@ static int l_og_board(lua_State *l) {
   return 1;
 }
 
+// device_features() (iii) with parterre's fields: the board and the grid's
+// size, {board = "rp2040_zero", grid = {16, 8}}
+void device_add_features(lua_State *l) {
+  lua_pushstring(l, OG_BOARD_NAME);
+  lua_setfield(l, -2, "board");
+  lua_newtable(l);
+  lua_pushinteger(l, OG_GRID_W);
+  lua_rawseti(l, -2, 1);
+  lua_pushinteger(l, OG_GRID_H);
+  lua_rawseti(l, -2, 2);
+  lua_setfield(l, -2, "grid");
+}
+
 static const struct luaL_Reg device_lib[] = {
     {"grid_led", l_grid_led},
     {"grid_led_get", l_grid_led_get},
