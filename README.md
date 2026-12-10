@@ -57,6 +57,9 @@ which norns and serialosc look for.
 - **A watchdog** that restarts a hung script, and skips the start-up script
   after a crash loop.
 - **TRS MIDI out** (DIY): play hardware synths with a jack and two resistors.
+- **More for scripts** than stock iii: MIDI ports to choose from, whole
+  SysEx messages, a MIDI clock timed in C (`clock_internal`), the received
+  clock's tempo and transport events, and `device_features()`.
 - **Boards**: the kit's RP2040-Zero, and a Seeed XIAO RP2040 for a breadboard.
   monome's grids too: see below.
 
