@@ -159,7 +159,7 @@ The first build downloads pico-sdk 2.2.0, the Arm toolchain, CMake and Ninja thr
 
 ## TRS MIDI out mod (DIY, og-0.3.13 or later)
 
-In iii mode, every MIDI message a script sends over USB also goes out GPIO0 (XIAO pin D6) at MIDI speed, so the grid can play hardware with only a USB power bank. Mod your grid by adding a 3.5 mm stereo jack and two resistors, wired as TRS type B (Polyend's gear, such as the Tracker Mini, uses type B, so a plain stereo cable connects them):
+In iii mode, every MIDI message a script sends over USB also goes out GPIO0 (XIAO pin D6) at MIDI speed, so the grid can play hardware with only a USB power bank. The jack is the MIDI port `"trs"`: a script can send to it alone (`midi_cc(1, 64, 1, "trs")`, or `midi_dest("trs")` for everything). Mod your grid by adding a 3.5 mm stereo jack and two resistors, wired as TRS type B (Polyend's gear, such as the Tracker Mini, uses type B, so a plain stereo cable connects them):
 
 - tip ← 33 Ω ← 3V3
 - ring ← 10 Ω ← GPIO0
