@@ -38,6 +38,7 @@ utils\n\
   wrap(n, min, max)\n\
 system\n\
   device_id()\n\
+  device_features()   {api, ports, sysex, ...}: what's there\n\
   device_version()\n\
   ls()\n\
   cat(file)\n\

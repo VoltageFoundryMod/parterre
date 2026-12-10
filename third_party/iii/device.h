@@ -13,5 +13,8 @@ extern const char *device_str2();
 extern const char *device_help_txt();
 extern const char *device_id();
 extern const char *device_version();
+// Optional (vm.c has an empty default): adds the device's own fields to
+// device_features()'s table, which is on top of the stack.
+extern void device_add_features(lua_State *l);
 
 #endif // PICO_WEAVE_DEVICE_H

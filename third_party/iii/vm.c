@@ -383,6 +383,30 @@ static int l_get_time(lua_State *l) {
   return 1;
 }
 
+// What scripts can count on, raised with each addition to the Lua API, so
+// a script can check for what it needs: device_features().api >= 1
+#define III_API_LEVEL 1
+
+__attribute__((weak)) void device_add_features(lua_State *l) { (void)l; }
+
+// device_features(): {api = n, ports = {"usb", ...}, sysex = 1024, ...},
+// then whatever the device adds (its controls, add-ons, board)
+static int l_device_features(lua_State *l) {
+  lua_createtable(l, 0, 4);
+  lua_pushinteger(l, III_API_LEVEL);
+  lua_setfield(l, -2, "api");
+  lua_newtable(l);
+  for (int port = 0; port < midi_port_count(); port++) {
+    lua_pushstring(l, midi_port_name(port));
+    lua_rawseti(l, -2, port + 1);
+  }
+  lua_setfield(l, -2, "ports");
+  lua_pushinteger(l, MIDI_SYSEX_MAX);
+  lua_setfield(l, -2, "sysex");
+  device_add_features(l);
+  return 1;
+}
+
 static int l_device_id(lua_State *l) {
   lua_pushstring(l, device_id());
   return 1;
@@ -769,6 +793,7 @@ static const struct luaL_Reg main_lib[] = {{"help", l_help},
                                            {"metro_set", l_metro_set},
                                            {"get_time", l_get_time},
                                            {"device_id", l_device_id},
+                                           {"device_features", l_device_features},
                                            {"device_version", l_device_version},
                                            {"device_reset", l_device_reset},
 
