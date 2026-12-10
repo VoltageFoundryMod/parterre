@@ -1,4 +1,4 @@
-#define III_VERSION "v1.1.3-og2"
+#define III_VERSION "v1.1.3-og3"
 
 #include "pico/stdlib.h"
 
