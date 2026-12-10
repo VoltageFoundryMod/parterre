@@ -7,6 +7,7 @@
 #include "lua.h"
 #include "lualib.h"
 
+#include "clock.h"
 #include "device.h"
 #include "fs.h"
 #include "help.h"
@@ -375,6 +376,50 @@ static int l_metro_set(lua_State *l) {
     metro_set(index, s);
   }
   return 0;
+}
+
+// clock_internal(bpm, port): runs the internal clock at bpm (20-300), its F8
+// to port ("none": to no port, the script still gets them), or to
+// midi_dest's ports when left out. Again with another bpm: the new tempo,
+// in step. clock_internal(false) stops it; clock_internal() returns the
+// tempo, or false when it's stopped.
+static int l_clock_internal(lua_State *l) {
+  if (lua_gettop(l) > 0) {
+    if (lua_isboolean(l, 1) && !lua_toboolean(l, 1)) {
+      clock_internal_stop();
+    } else {
+      const float bpm = (float)luaL_checknumber(l, 1);
+      if (lua_isnoneornil(l, 2)) {
+        clock_internal_start(bpm, 0, true);
+      } else if (strcmp(luaL_checkstring(l, 2), "none") == 0) {
+        clock_internal_start(bpm, 0, false);
+      } else {
+        clock_internal_start(bpm, arg_ports(l, 2), false);
+      }
+    }
+  }
+  const float bpm = clock_internal_bpm();
+  if (bpm > 0.0f) {
+    lua_pushnumber(l, (lua_Number)bpm);
+  } else {
+    lua_pushboolean(l, 0);
+  }
+  return 1;
+}
+
+// clock_bpm(): the tempo of the clock coming in (to a tenth) and its port,
+// or nil when none has come in the last second
+static int l_clock_bpm(lua_State *l) {
+  int port = -1;
+  const float bpm = clock_received_bpm(&port);
+  const char *name = midi_port_name(port);
+  if (bpm <= 0.0f || name == NULL) {
+    lua_pushnil(l);
+    return 1;
+  }
+  lua_pushnumber(l, (lua_Number)((float)(int)(bpm * 10.0f + 0.5f) / 10.0f));
+  lua_pushstring(l, name);
+  return 2;
 }
 
 static int l_get_time(lua_State *l) {
@@ -791,6 +836,8 @@ static const struct luaL_Reg main_lib[] = {{"help", l_help},
                                            {"midi_note_off", l_midi_note_off},
                                            {"midi_cc", l_midi_cc},
                                            {"metro_set", l_metro_set},
+                                           {"clock_internal", l_clock_internal},
+                                           {"clock_bpm", l_clock_bpm},
                                            {"get_time", l_get_time},
                                            {"device_id", l_device_id},
                                            {"device_features", l_device_features},
@@ -935,6 +982,7 @@ void vm_deinit() {
     return;
   }
   metro_cleanup();
+  clock_reset();  // its alarm no longer touches L
   lua_close(L);
 }
 
@@ -1012,13 +1060,10 @@ void vm_handle_sysex(int port, const uint8_t *data, uint32_t len) {
   l_report(L, docall(L, 2, 0));
 }
 
-void vm_handle_midi(uint8_t data1, uint8_t data2, uint8_t data3) {
-  if (L == NULL) {
-    return;
-  }
+// one message to event_midi, from port
+static void call_event_midi(uint8_t data1, uint8_t data2, uint8_t data3, int port) {
   lua_getglobal(L, "event_midi");
   if (lua_isnil(L, -1)) {
-    //serial("event_midi: %d %d %d\r\n", data1, data2, data3);
     lua_pop(L, 1);
     return;
   }
@@ -1026,9 +1071,41 @@ void vm_handle_midi(uint8_t data1, uint8_t data2, uint8_t data3) {
   lua_pushinteger(L, data2);
   lua_pushinteger(L, data3);
   // where it came from: "usb", or a port the device added ("trs" ...)
-  const char *port = midi_port_name(midi_rx_port);
-  lua_pushstring(L, port ? port : "usb");
+  const char *name = midi_port_name(port);
+  lua_pushstring(L, name ? name : "usb");
   l_report(L, docall(L, 4, 0));
+}
+
+// start, stop and continue received, to event_transport(state, port)
+static void call_event_transport(uint8_t status, int port) {
+  const char *state = status == 0xfa ? "start" : status == 0xfb ? "continue" : status == 0xfc ? "stop" : NULL;
+  if (state == NULL) return;
+  lua_getglobal(L, "event_transport");
+  if (lua_isnil(L, -1)) {
+    lua_pop(L, 1);
+    return;
+  }
+  lua_pushstring(L, state);
+  const char *name = midi_port_name(port);
+  lua_pushstring(L, name ? name : "usb");
+  l_report(L, docall(L, 2, 0));
+}
+
+void vm_handle_midi(uint8_t data1, uint8_t data2, uint8_t data3) {
+  if (L == NULL) {
+    return;
+  }
+  const int port = midi_rx_port;
+  clock_received(data1, port);
+  call_event_midi(data1, data2, data3, port);
+  call_event_transport(data1, port);
+}
+
+void vm_handle_clock_tick(void) {
+  if (L == NULL) {
+    return;
+  }
+  call_event_midi(0xf8, 0, 0, clock_internal_port());
 }
 
 void vm_handle_metro(int index, int count) {

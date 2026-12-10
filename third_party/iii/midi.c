@@ -3,6 +3,7 @@
 
 #include "tusb.h"
 
+#include "clock.h"
 #include "midi.h"
 #include "serial.h"
 
@@ -182,6 +183,7 @@ void midi_send(uint32_t mask, uint8_t data1, uint8_t data2, uint8_t data3) {
   for (int n = 0; n < port_count; n++) {
     if (mask & (1u << n)) midi_port_tx(n, data1, data2, data3);
   }
+  clock_sent(data1);  // a Start brings the internal clock's next tick to now
 }
 
 void midi_tx(uint8_t data1, uint8_t data2, uint8_t data3) {

@@ -1,4 +1,5 @@
 #include "iii.h"
+#include "clock.h"
 #include "device.h"
 #include "flash.h"
 #include "fs.h"
@@ -21,6 +22,7 @@ void iii_loop(bool run_script) {
   fs_mount();
 
   metro_init();
+  clock_init();
   vm_init(run_script);
   repl_init();
   midi_set_rx_callback(vm_handle_midi);
@@ -30,6 +32,7 @@ void iii_loop(bool run_script) {
   while (1) {
     tud_task();
     midi_task();
+    clock_task();
     metro_task();
     serial_task();
     device_task();

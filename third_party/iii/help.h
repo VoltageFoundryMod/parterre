@@ -8,6 +8,10 @@ midi (port: \"usb\", \"trs\" ...; left out: midi_dest's ports)\n\
   midi_dest(port, ...)   default ports (\"all\"); returns them\n\
   event_sysex(bytes, port)   a whole sysex, F0 to F7, as a string\n\
   midi_sysex(bytes, port)\n\
+clock\n\
+  clock_internal(bpm, port)   F8 sent from C; false stops it\n\
+  clock_bpm()   the received clock's tempo, and its port\n\
+  event_transport(state, port)   \"start\", \"stop\", \"continue\"\n\
 metro\n\
   m = metro.init(callback, time_sec, count_optional)\n\
   m:start(time_optional, count_optional)\n\
