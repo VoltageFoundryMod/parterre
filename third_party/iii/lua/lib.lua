@@ -12,30 +12,32 @@ function gc() collectgarbage() mem() end
 require = fs_run_file
 
 -- MIDI
-midi_out = function(msg)
+-- midi_out(msg, port): port ("usb", "trs" ...) sends to that one only;
+-- without it, to the ports midi_dest() set (every port by default)
+midi_out = function(msg, port)
   if msg and msg.type then
-    msg_to_midi_tx[msg.type](msg)
+    msg_to_midi_tx[msg.type](msg, port)
   else
-    midi_tx_many(msg)
+    midi_tx_many(msg, port)
   end
 end
 
 msg_to_midi_tx = {
-  note_on = function(msg) midi_tx(0x90 + (msg.ch or 1)-1, msg.note, msg.vel or 100) end,
-  note_off = function(msg) midi_tx(0x80 + (msg.ch or 1)-1, msg.note, msg.vel or 100) end,
-  cc = function(msg) midi_tx(0xb0 + (msg.ch or 1) - 1, msg.cc, msg.val) end,
-  pitchbend = function(msg) midi_tx(0xe0 + (msg.ch or 1) - 1, msg.val & 0x7f, (msg.val >> 7) & 0x7f) end,
-  key_pressure = function(msg) midi_tx(0xa0 + (msg.ch or 1) - 1, msg.note, msg.val) end,
-  channel_pressure = function(msg) midi_tx(0xd0 + (msg.ch or 1) - 1, msg.val) end,
-  program_change = function(msg) midi_tx(0xc0 + (msg.ch or 1) - 1, msg.val) end,
-  start = function(msg) midi_tx(0xfa) end,
-  stop = function(msg) midi_tx(0xfc) end,
-  continue = function(msg) midi_tx(0xfb) end,
-  clock = function(msg) midi_tx(0xf8) end,
-  song_position = function(msg) midi_tx(0xf2, msg.lsb, msg.msb) end,
-  song_select = function(msg) midi_tx(0xf3, msg.val) end,
-  sysex = function(msg) midi_tx_many(msg.raw) end,
-  other = function(msg) midi_tx_many(msg.raw) end
+  note_on = function(msg, p) midi_tx(0x90 + (msg.ch or 1)-1, msg.note, msg.vel or 100, p) end,
+  note_off = function(msg, p) midi_tx(0x80 + (msg.ch or 1)-1, msg.note, msg.vel or 100, p) end,
+  cc = function(msg, p) midi_tx(0xb0 + (msg.ch or 1) - 1, msg.cc, msg.val, p) end,
+  pitchbend = function(msg, p) midi_tx(0xe0 + (msg.ch or 1) - 1, msg.val & 0x7f, (msg.val >> 7) & 0x7f, p) end,
+  key_pressure = function(msg, p) midi_tx(0xa0 + (msg.ch or 1) - 1, msg.note, msg.val, p) end,
+  channel_pressure = function(msg, p) midi_tx(0xd0 + (msg.ch or 1) - 1, msg.val, nil, p) end,
+  program_change = function(msg, p) midi_tx(0xc0 + (msg.ch or 1) - 1, msg.val, nil, p) end,
+  start = function(msg, p) midi_tx(0xfa, nil, nil, p) end,
+  stop = function(msg, p) midi_tx(0xfc, nil, nil, p) end,
+  continue = function(msg, p) midi_tx(0xfb, nil, nil, p) end,
+  clock = function(msg, p) midi_tx(0xf8, nil, nil, p) end,
+  song_position = function(msg, p) midi_tx(0xf2, msg.lsb, msg.msb, p) end,
+  song_select = function(msg, p) midi_tx(0xf3, msg.val, nil, p) end,
+  sysex = function(msg, p) midi_tx_many(msg.raw, p) end,
+  other = function(msg, p) midi_tx_many(msg.raw, p) end
 }
 
 -- midi_tx_many, midi_to_msg, midi_note_on, midi_note_off and midi_cc

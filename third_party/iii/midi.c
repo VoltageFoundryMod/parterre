@@ -1,3 +1,5 @@
+#include <string.h>
+
 #include "tusb.h"
 
 #include "midi.h"
@@ -9,6 +11,8 @@ void midi_rx_noop(uint8_t data1, uint8_t data2, uint8_t data3) {
   (void)data3;
 }
 static midi_rx_callback_t rx_callback = &midi_rx_noop;
+
+volatile uint8_t midi_rx_port = MIDI_PORT_USB;
 
 void midi_task() {
   uint8_t packet[4];
@@ -59,8 +63,7 @@ static bool tx_keep(uint8_t b) {
   return false;  // padding, or data without a status byte
 }
 
-void midi_tx(uint8_t data1, uint8_t data2, uint8_t data3) {
-#if 1
+static void usb_tx(uint8_t data1, uint8_t data2, uint8_t data3) {
   //-- stream interface does more work - buffering on cable streams, sysex
   //filter, etc
   static const uint8_t cable_number = 0;
@@ -71,14 +74,64 @@ void midi_tx(uint8_t data1, uint8_t data2, uint8_t data3) {
     if (tx_keep(in[i])) packet[n++] = in[i];
   }
   if (n > 0) tud_midi_stream_write(cable_number, packet, n);
-#else
-  //-- seems more efficient for limited use cases
-  // (i guess a trailing zero in this packet?)
-  /// but actually, i've done something amiss and it does not work
-  /// (maybe need to zero-pad first byte instead, as appears in RX)
-  uint8_t packet[4] = {status | (channel & 0xf), data1, data2, 0};
-  tud_midi_packet_write(packet);
-#endif
+}
+
+// ports: USB first, then the device's
+static struct {
+  const char *name;
+  midi_port_tx_t tx;
+} ports[MIDI_PORT_MAX] = {{"usb", usb_tx}};
+static int port_count = 1;
+static uint32_t dest_mask = 1;  // USB, plus each sending port as it's added
+
+int midi_port_add(const char *name, midi_port_tx_t tx) {
+  if (port_count >= MIDI_PORT_MAX || name == NULL) return -1;
+  const int n = port_count++;
+  ports[n].name = name;
+  ports[n].tx = tx;
+  if (tx) dest_mask |= 1u << n;
+  return n;
+}
+
+int midi_port_count(void) { return port_count; }
+
+const char *midi_port_name(int port) {
+  return port >= 0 && port < port_count ? ports[port].name : NULL;
+}
+
+int midi_port_find(const char *name) {
+  for (int n = 0; name && n < port_count; n++) {
+    if (strcmp(ports[n].name, name) == 0) return n;
+  }
+  return -1;
+}
+
+bool midi_port_sends(int port) { return port >= 0 && port < port_count && ports[port].tx; }
+
+uint32_t midi_all_mask(void) {
+  uint32_t mask = 0;
+  for (int n = 0; n < port_count; n++) {
+    if (ports[n].tx) mask |= 1u << n;
+  }
+  return mask;
+}
+
+uint32_t midi_dest_mask(void) { return dest_mask; }
+
+void midi_set_dest_mask(uint32_t mask) { dest_mask = mask & midi_all_mask(); }
+
+void midi_port_tx(int port, uint8_t data1, uint8_t data2, uint8_t data3) {
+  if (midi_port_sends(port)) ports[port].tx(data1, data2, data3);
+}
+
+void midi_send(uint32_t mask, uint8_t data1, uint8_t data2, uint8_t data3) {
+  for (int n = 0; n < port_count; n++) {
+    if (mask & (1u << n)) midi_port_tx(n, data1, data2, data3);
+  }
+}
+
+void midi_tx(uint8_t data1, uint8_t data2, uint8_t data3) {
+  midi_send(dest_mask, data1, data2, data3);
 }
 
 void midi_set_rx_callback(midi_rx_callback_t callback) {

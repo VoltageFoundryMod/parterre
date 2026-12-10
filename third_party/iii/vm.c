@@ -151,14 +151,54 @@ static int l_dostring(lua_State *l) {
   return 0;
 }
 
+// The ports a send goes to: an optional port name at idx ("usb", "trs"
+// ...), or the script's default destinations (midi_dest) without one.
+static uint32_t arg_ports(lua_State *l, int idx) {
+  if (lua_isnoneornil(l, idx)) return midi_dest_mask();
+  const char *name = luaL_checkstring(l, idx);
+  const int port = midi_port_find(name);
+  if (!midi_port_sends(port)) luaL_error(l, "no MIDI port \"%s\" to send to", name);
+  return 1u << port;
+}
+
 static int l_midi_tx(lua_State *l) {
   // TODO: check if arg1 is table, unpack if so
   // default vals for all here so we don't need to do it in lua
   uint8_t data1 = (uint8_t)lua_tointeger(l, 1);
   uint8_t data2 = (uint8_t)lua_tointeger(l, 2);
   uint8_t data3 = (uint8_t)lua_tointeger(l, 3);
-  midi_tx(data1, data2, data3);
+  midi_send(arg_ports(l, 4), data1, data2, data3);
   return 0;
+}
+
+// midi_dest(port, ...): the ports a script's messages go to when a send
+// names none ("all": every port that sends, as at start). Returns their
+// names; with no arguments it only returns them.
+static int l_midi_dest(lua_State *l) {
+  const int n = lua_gettop(l);
+  if (n > 0) {
+    uint32_t mask = 0;
+    for (int i = 1; i <= n; i++) {
+      const char *name = luaL_checkstring(l, i);
+      if (strcmp(name, "all") == 0) {
+        mask |= midi_all_mask();
+        continue;
+      }
+      const int port = midi_port_find(name);
+      if (!midi_port_sends(port)) return luaL_error(l, "no MIDI port \"%s\" to send to", name);
+      mask |= 1u << port;
+    }
+    midi_set_dest_mask(mask);
+  }
+  const uint32_t mask = midi_dest_mask();
+  int count = 0;
+  for (int port = 0; port < midi_port_count(); port++) {
+    if (mask & (1u << port)) {
+      lua_pushstring(l, midi_port_name(port));
+      count++;
+    }
+  }
+  return count;
 }
 
 //--- midi helpers: these used to be lua functions in lib.lua; the api is the
@@ -169,10 +209,11 @@ static lua_Integer opt_int(lua_State *l, int idx, lua_Integer def) {
   return lua_toboolean(l, idx) ? lua_tointeger(l, idx) : def;
 }
 
-// midi_tx((ch or 1)-1 + status, data1 or def1, data2 or 100)
+// midi_tx((ch or 1)-1 + status, data1 or def1, data2 or 100), to port (4th
+// argument) or the default destinations
 static void midi_tx_shortcut(lua_State *l, uint8_t status, lua_Integer def1) {
-  midi_tx((uint8_t)(opt_int(l, 3, 1) - 1 + status), (uint8_t)opt_int(l, 1, def1),
-          (uint8_t)opt_int(l, 2, 100));
+  midi_send(arg_ports(l, 4), (uint8_t)(opt_int(l, 3, 1) - 1 + status),
+            (uint8_t)opt_int(l, 1, def1), (uint8_t)opt_int(l, 2, 100));
 }
 
 static int l_midi_note_on(lua_State *l) { // (note or 66, vel or 100, ch or 1)
@@ -190,8 +231,9 @@ static int l_midi_cc(lua_State *l) { // (cc or 1, val or 100, ch or 1)
   return 0;
 }
 
-// midi_tx_many({b1, b2, b3, b1, b2, b3, ...}): one midi_tx per 3 bytes
+// midi_tx_many({b1, b2, b3, b1, b2, b3, ...}, port): one midi_tx per 3 bytes
 static int l_midi_tx_many(lua_State *l) {
+  const uint32_t ports = arg_ports(l, 2);
   const lua_Integer n = luaL_len(l, 1);
   for (lua_Integer i = 0; n > 0 && i <= (n - 1) / 3; i++) {
     uint8_t b[3];
@@ -200,7 +242,7 @@ static int l_midi_tx_many(lua_State *l) {
       b[k] = (uint8_t)lua_tointeger(l, -1);
       lua_pop(l, 1);
     }
-    midi_tx(b[0], b[1], b[2]);
+    midi_send(ports, b[0], b[1], b[2]);
   }
   return 0;
 }
@@ -702,6 +744,7 @@ static const struct luaL_Reg main_lib[] = {{"help", l_help},
                                            {"print", l_my_print},
                                            {"dostring", l_dostring},
                                            {"midi_tx", l_midi_tx},
+                                           {"midi_dest", l_midi_dest},
                                            {"midi_tx_many", l_midi_tx_many},
                                            {"midi_to_msg", l_midi_to_msg},
                                            {"midi_note_on", l_midi_note_on},
@@ -764,6 +807,8 @@ void vm_init(bool run_script) {
   lua_gc(L, LUA_GCPARAM, LUA_GCPPAUSE, VM_GC_PAUSE);
 
   luaL_openlibs(L);
+
+  midi_set_dest_mask(midi_all_mask());  // a new script sends to every port
 
   lua_getglobal(L, "_G");
   luaL_setfuncs(L, main_lib, 0);
@@ -923,7 +968,10 @@ void vm_handle_midi(uint8_t data1, uint8_t data2, uint8_t data3) {
   lua_pushinteger(L, data1);
   lua_pushinteger(L, data2);
   lua_pushinteger(L, data3);
-  l_report(L, docall(L, 3, 0));
+  // where it came from: "usb", or a port the device added ("trs" ...)
+  const char *port = midi_port_name(midi_rx_port);
+  lua_pushstring(L, port ? port : "usb");
+  l_report(L, docall(L, 4, 0));
 }
 
 void vm_handle_metro(int index, int count) {

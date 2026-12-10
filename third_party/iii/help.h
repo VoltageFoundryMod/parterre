@@ -1,10 +1,11 @@
 const char *help_txt = "\n\
-midi\n\
-  event_midi(byte1, byte2, byte3)\n\
-  midi_out(msg)\n\
-  midi_note_on(note, vel, ch)\n\
-  midi_note_off(note, vel, ch)\n\
-  midi_cc(cc, val, ch)\n\
+midi (port: \"usb\", \"trs\" ...; left out: midi_dest's ports)\n\
+  event_midi(byte1, byte2, byte3, port)\n\
+  midi_out(msg, port)\n\
+  midi_note_on(note, vel, ch, port)\n\
+  midi_note_off(note, vel, ch, port)\n\
+  midi_cc(cc, val, ch, port)\n\
+  midi_dest(port, ...)   default ports (\"all\"); returns them\n\
 metro\n\
   m = metro.init(callback, time_sec, count_optional)\n\
   m:start(time_optional, count_optional)\n\
