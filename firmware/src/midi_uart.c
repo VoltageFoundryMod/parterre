@@ -1,6 +1,7 @@
-// TRS MIDI out: everything a script sends with midi_tx() also goes out
-// OG_MIDI_TX_PIN at 31250 baud (wiring in board.h). Out only; MIDI in stays
-// USB.
+// TRS MIDI out: iii's MIDI port "trs", at 31250 baud on OG_MIDI_TX_PIN
+// (wiring in board.h). A script's messages go out here and over USB unless
+// it picks one (midi_dest, or a send's port argument). Out only; MIDI in
+// stays USB.
 //
 // midi_tx() always takes 3 bytes and iii pads shorter messages with zeros
 // (a clock is F8 00 00). USB's stream parser sends the padding as stray
@@ -16,6 +17,7 @@
 #include <stdbool.h>
 
 #include "board.h"
+#include "midi.h"
 #include "hardware/gpio.h"
 #include "hardware/irq.h"
 #include "hardware/sync.h"
@@ -105,6 +107,7 @@ void og_midi_uart_init(void) {
   irq_set_exclusive_handler(irq, on_uart_irq);
   irq_set_enabled(irq, true);
   ready = true;
+  midi_port_add("trs", og_midi_uart_tx);
 }
 
 void og_midi_uart_tx(uint8_t data1, uint8_t data2, uint8_t data3) {

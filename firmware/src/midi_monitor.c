@@ -10,7 +10,7 @@
 // changed, so diii can show activity with its list closed.
 //
 // Hooked in at link time (--wrap, see CMakeLists.txt) instead of changing
-// iii: every send goes through midi_tx() (vm.c), and incoming messages reach
+// iii: every send goes through midi_send() (vm.c), and incoming messages reach
 // Lua through vm_handle_midi() (set as the receive callback in iii.c).
 
 #include "midi_monitor.h"
@@ -18,7 +18,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "midi_uart.h"
 #include "pico/time.h"
 #include "serial.h"
 
@@ -49,11 +48,10 @@ static void report(char dir, uint8_t b1, uint8_t b2, uint8_t b3) {
   serial_tx((const uint8_t *)line, sizeof(line) - 1);
 }
 
-void __real_midi_tx(uint8_t data1, uint8_t data2, uint8_t data3);
-void __wrap_midi_tx(uint8_t data1, uint8_t data2, uint8_t data3) {
-  __real_midi_tx(data1, data2, data3);
-  // one wrap per symbol, so the TRS copy hooks in here too
-  og_midi_uart_tx(data1, data2, data3);
+// a script's message, to the ports in mask (TRS is one: midi_uart.c)
+void __real_midi_send(uint32_t mask, uint8_t data1, uint8_t data2, uint8_t data3);
+void __wrap_midi_send(uint32_t mask, uint8_t data1, uint8_t data2, uint8_t data3) {
+  __real_midi_send(mask, data1, data2, data3);
   count_out++;
   if (monitor_on) report('o', data1, data2, data3);
 }

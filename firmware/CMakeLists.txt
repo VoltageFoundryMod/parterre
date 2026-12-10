@@ -193,9 +193,8 @@ target_link_libraries(parterre PRIVATE
 
 # heap_stats.c tracks the heap high-water mark by wrapping newlib's _sbrk
 target_link_options(parterre PRIVATE "LINKER:--wrap=_sbrk")
-# midi_monitor.c sees every MIDI message sent and received (and passes sends
-# on to midi_uart.c for the TRS jack)
-target_link_options(parterre PRIVATE "LINKER:--wrap=midi_tx" "LINKER:--wrap=vm_handle_midi")
+# midi_monitor.c sees every MIDI message sent and received
+target_link_options(parterre PRIVATE "LINKER:--wrap=midi_send" "LINKER:--wrap=vm_handle_midi")
 # watchdog.c stops feeding the watchdog once a reboot is armed (iii's ^^r)
 target_link_options(parterre PRIVATE "LINKER:--wrap=watchdog_reboot")
 # main.c blanks the grid and parks core 1 before the USB bootloader (iii's ^^b, the 1200-baud touch)
