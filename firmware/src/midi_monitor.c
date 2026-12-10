@@ -18,23 +18,17 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "clock.h"
 #include "pico/time.h"
 #include "serial.h"
 
 #define SUMMARY_INTERVAL_US 500000
-// no clock for this long: tempo unknown again
-#define CLOCK_TIMEOUT_US 1000000
-// tempo over the last quarter note (24 clocks)
-#define CLOCK_SPAN 24
 
 static bool monitor_on = false;
 static bool counts_on = false;
 static uint32_t count_in = 0;
 static uint32_t count_out = 0;
 
-// times of the last CLOCK_SPAN + 1 incoming clocks (a ring)
-static uint64_t clock_times[CLOCK_SPAN + 1];
-static uint32_t clock_count = 0;
 
 static void report(char dir, uint8_t b1, uint8_t b2, uint8_t b3) {
   static const char hex[] = "0123456789abcdef";
@@ -59,22 +53,18 @@ void __wrap_midi_send(uint32_t mask, uint8_t data1, uint8_t data2, uint8_t data3
 void __real_vm_handle_midi(uint8_t data1, uint8_t data2, uint8_t data3);
 void __wrap_vm_handle_midi(uint8_t data1, uint8_t data2, uint8_t data3) {
   count_in++;
-  if (data1 == 0xF8) clock_times[clock_count++ % (CLOCK_SPAN + 1)] = time_us_64();
   // before the script handles it, so the line comes ahead of what it prints
   if (monitor_on) report('i', data1, data2, data3);
   __real_vm_handle_midi(data1, data2, data3);
 }
 
-// tempo x10 from the last CLOCK_SPAN incoming clocks; 0 if there's no recent clock
-static uint32_t bpm_x10(uint64_t now) {
-  if (clock_count < CLOCK_SPAN + 1) return 0;
-  const uint64_t newest = clock_times[(clock_count - 1) % (CLOCK_SPAN + 1)];
-  const uint64_t oldest = clock_times[clock_count % (CLOCK_SPAN + 1)];
-  if (now - newest > CLOCK_TIMEOUT_US || newest <= oldest) return 0;
-  // CLOCK_SPAN clocks = one quarter note
-  return (uint32_t)((600000000ull + (newest - oldest) / 2) / (newest - oldest));
+// tempo x10: the clock coming in, else the internal one (iii's clock.c);
+// 0 with neither
+static uint32_t bpm_x10(void) {
+  float bpm = clock_received_bpm(NULL);
+  if (bpm <= 0.0f) bpm = clock_internal_bpm();
+  return (uint32_t)(bpm * 10.0f + 0.5f);
 }
-
 void og_midi_monitor_task(void) {
   static uint64_t next = 0;
   static uint32_t sent_in = UINT32_MAX, sent_out = UINT32_MAX, sent_bpm = UINT32_MAX;
@@ -83,7 +73,7 @@ void og_midi_monitor_task(void) {
   if (now < next) return;
   next = now + SUMMARY_INTERVAL_US;
 
-  const uint32_t bpm = bpm_x10(now);
+  const uint32_t bpm = bpm_x10();
   if (count_in == sent_in && count_out == sent_out && bpm == sent_bpm) return;
   sent_in = count_in;
   sent_out = count_out;

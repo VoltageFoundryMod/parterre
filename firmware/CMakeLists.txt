@@ -107,6 +107,7 @@ elseif (PT_BOARD_FAMILY STREQUAL "monome_grid")
 endif ()
 
 set(III_SOURCES
+        ${III_DIR}/clock.c
         ${III_DIR}/flash.c
         ${III_DIR}/fs.c
         ${III_DIR}/iii.c
