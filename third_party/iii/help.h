@@ -6,6 +6,8 @@ midi (port: \"usb\", \"trs\" ...; left out: midi_dest's ports)\n\
   midi_note_off(note, vel, ch, port)\n\
   midi_cc(cc, val, ch, port)\n\
   midi_dest(port, ...)   default ports (\"all\"); returns them\n\
+  event_sysex(bytes, port)   a whole sysex, F0 to F7, as a string\n\
+  midi_sysex(bytes, port)\n\
 metro\n\
   m = metro.init(callback, time_sec, count_optional)\n\
   m:start(time_optional, count_optional)\n\

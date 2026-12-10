@@ -40,4 +40,13 @@ typedef void (*midi_rx_callback_t)(uint8_t data1, uint8_t data2, uint8_t data3);
 extern void midi_set_rx_callback(midi_rx_callback_t callback);
 extern volatile uint8_t midi_rx_port;
 
+// SysEx: a device feeds every byte its port receives (USB's are fed here);
+// a whole message, F0 to F7 and at most MIDI_SYSEX_MAX bytes, goes to the
+// sysex callback. A longer one is dropped and reported on the serial port.
+// Each port's buffer is allocated with its first message, and kept.
+#define MIDI_SYSEX_MAX 1024
+typedef void (*midi_sysex_callback_t)(int port, const uint8_t *data, uint32_t len);
+extern void midi_sysex_rx(int port, uint8_t b);
+extern void midi_set_sysex_callback(midi_sysex_callback_t callback);
+
 #endif // PICO_WEAVE_MIDI_H

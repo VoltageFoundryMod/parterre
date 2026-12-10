@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include <string.h>
 
 #include "tusb.h"
@@ -14,10 +15,63 @@ static midi_rx_callback_t rx_callback = &midi_rx_noop;
 
 volatile uint8_t midi_rx_port = MIDI_PORT_USB;
 
+// SysEx assembly, one buffer per port
+static midi_sysex_callback_t sysex_callback = NULL;
+static struct {
+  uint8_t *buf;  // MIDI_SYSEX_MAX bytes, from the port's first sysex
+  uint32_t len;
+  bool active;    // between F0 and F7
+  bool overflow;  // longer than MIDI_SYSEX_MAX: dropped at F7
+} sysex[MIDI_PORT_MAX];
+
+void midi_set_sysex_callback(midi_sysex_callback_t callback) { sysex_callback = callback; }
+
+void midi_sysex_rx(int port, uint8_t b) {
+  if (port < 0 || port >= MIDI_PORT_MAX) return;
+  if (b >= 0xf8) return;  // real time may sit inside a sysex
+  if (b == 0xf0) {
+    if (sysex[port].buf == NULL) sysex[port].buf = malloc(MIDI_SYSEX_MAX);
+    sysex[port].active = sysex[port].buf != NULL;
+    sysex[port].len = 0;
+    sysex[port].overflow = false;
+  } else if (!sysex[port].active) {
+    return;
+  } else if (b >= 0x80 && b != 0xf7) {
+    sysex[port].active = false;  // another status byte ends it unfinished
+    return;
+  }
+  if (sysex[port].len < MIDI_SYSEX_MAX) {
+    sysex[port].buf[sysex[port].len++] = b;
+  } else {
+    sysex[port].overflow = true;
+  }
+  if (b != 0xf7) return;
+  sysex[port].active = false;
+  if (sysex[port].overflow) {
+    serial("-- midi: a sysex longer than %d bytes was dropped\r\n", MIDI_SYSEX_MAX);
+  } else if (sysex_callback) {
+    sysex_callback(port, sysex[port].buf, sysex[port].len);
+  }
+}
+
+// bytes a USB MIDI packet carries, by its code index number; sysex
+// packets are 4 (start or continue), 5, 6 and 7 (end, with 1-3 bytes)
+static uint32_t usb_sysex_bytes(uint8_t cin) {
+  switch (cin) {
+    case 0x4:
+    case 0x7: return 3;
+    case 0x6: return 2;
+    case 0x5: return 1;
+    default: return 0;
+  }
+}
+
 void midi_task() {
   uint8_t packet[4];
   while (tud_midi_available()) {
     tud_midi_packet_read(packet);
+    const uint32_t n = usb_sysex_bytes(packet[0] & 0xf);
+    for (uint32_t i = 0; i < n; i++) midi_sysex_rx(MIDI_PORT_USB, packet[1 + i]);
 #if 0
         rx_callback(packet[0] & 0xf, packet[0] & 0xf0, packet[1], packet[2]);
 #else

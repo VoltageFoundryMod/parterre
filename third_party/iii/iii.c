@@ -24,6 +24,7 @@ void iii_loop(bool run_script) {
   vm_init(run_script);
   repl_init();
   midi_set_rx_callback(vm_handle_midi);
+  midi_set_sysex_callback(vm_handle_sysex);
   serial_set_rx_callback(repl_handle_bytes);
 
   while (1) {

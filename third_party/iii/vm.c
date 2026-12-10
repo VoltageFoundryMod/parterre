@@ -231,6 +231,21 @@ static int l_midi_cc(lua_State *l) { // (cc or 1, val or 100, ch or 1)
   return 0;
 }
 
+// midi_sysex(bytes, port): one whole sysex message, a string from F0 to F7
+static int l_midi_sysex(lua_State *l) {
+  size_t len;
+  const uint8_t *b = (const uint8_t *)luaL_checklstring(l, 1, &len);
+  const uint32_t ports = arg_ports(l, 2);
+  if (len < 2 || b[0] != 0xf0 || b[len - 1] != 0xf7) {
+    return luaL_error(l, "midi_sysex: a message starts with F0 and ends with F7");
+  }
+  for (size_t i = 0; i < len; i += 3) {
+    // the last group is padded with zeros, which the ports drop after F7
+    midi_send(ports, b[i], i + 1 < len ? b[i + 1] : 0, i + 2 < len ? b[i + 2] : 0);
+  }
+  return 0;
+}
+
 // midi_tx_many({b1, b2, b3, b1, b2, b3, ...}, port): one midi_tx per 3 bytes
 static int l_midi_tx_many(lua_State *l) {
   const uint32_t ports = arg_ports(l, 2);
@@ -745,6 +760,7 @@ static const struct luaL_Reg main_lib[] = {{"help", l_help},
                                            {"dostring", l_dostring},
                                            {"midi_tx", l_midi_tx},
                                            {"midi_dest", l_midi_dest},
+                                           {"midi_sysex", l_midi_sysex},
                                            {"midi_tx_many", l_midi_tx_many},
                                            {"midi_to_msg", l_midi_to_msg},
                                            {"midi_note_on", l_midi_note_on},
@@ -954,6 +970,22 @@ bool vm_run_buffer(const char *buf) {
 }
 
 //////////////////////////////////////////////////////////////////
+
+// a whole sysex message, F0 to F7, to event_sysex(bytes, port)
+void vm_handle_sysex(int port, const uint8_t *data, uint32_t len) {
+  if (L == NULL) {
+    return;
+  }
+  lua_getglobal(L, "event_sysex");
+  if (lua_isnil(L, -1)) {
+    lua_pop(L, 1);
+    return;
+  }
+  lua_pushlstring(L, (const char *)data, len);
+  const char *name = midi_port_name(port);
+  lua_pushstring(L, name ? name : "usb");
+  l_report(L, docall(L, 2, 0));
+}
 
 void vm_handle_midi(uint8_t data1, uint8_t data2, uint8_t data3) {
   if (L == NULL) {

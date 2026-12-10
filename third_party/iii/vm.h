@@ -15,6 +15,7 @@ extern bool vm_test_buffer(const char *buf, size_t len, const char *name);
 extern bool vm_cache_strip(const char *path, uint32_t size, uint32_t crc);
 extern bool vm_run_buffer(const char *buf);
 extern void vm_handle_midi(uint8_t data1, uint8_t data2, uint8_t data3);
+extern void vm_handle_sysex(int port, const uint8_t *data, uint32_t len);
 extern void vm_handle_metro(int index, int stage);
 
 extern int l_report(lua_State *L, int status);
