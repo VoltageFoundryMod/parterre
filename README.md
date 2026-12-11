@@ -20,7 +20,7 @@ and works; the grid one and zero builds are waiting for a tester (see
 [roadmap](docs/MULTIMODE-ROADMAP.md), M10).
 
 - Page: [vfmod.com/parterre](https://vfmod.com/parterre/), by Voltage Foundry Modular
-- Manual: [docs/manual/Manual.md](docs/manual/Manual.md)
+- Manual: [docs/manual/Manual.md](docs/manual/Manual.md) (also at [vfmod.com/parterre](https://vfmod.com/parterre/), with a PDF)
 - Firmware: the [releases](../../releases) (a UF2 file for each board)
 - What works with what (stock iii, diii, greenhouse, scripts):
   [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)

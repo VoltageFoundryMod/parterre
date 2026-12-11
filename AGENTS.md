@@ -12,6 +12,12 @@ layer and extras, plus a monome-serial mode for norns/serialosc. It runs on FREE
 Grid** kit (two 8×8 I2C keypad boards + an RP2040); builds for monome's grids are planned (M10).
 Names (layers, `pt_*` / `gh_*`, `og_*` before 0.4) and what works with what:
 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md). C identifiers inside the firmware keep `og_`.
+
+**Docs are published at vfmod.com.** The manual stays written here; VFM-Website's sync puts it
+on vfmod.com/parterre/ and builds its PDF with the website's shared builder
+(`VFM-Website/tools/docs/pdf.mjs`), as for achene and greenhouse. `docs/manual/books.mjs` says
+what the PDF looks like; the printed manual includes greenhouse's (`<!-- include: -->`, with
+achene's parts left out). No PDF is committed here.
 Scripts are managed from **greenhouse**, our fork of monome's browser app diii (renamed in
 November 2026; its own repo, `github.com/VoltageFoundryMod/greenhouse`, locally `../greenhouse`, published at
 https://greenhouse.vfmod.com).

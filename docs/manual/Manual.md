@@ -75,6 +75,10 @@ script without writing code.
 A good first script is [many-roads](https://github.com/boreal-ground/many-roads-grid),
 a launcher that lights one key per script on the grid.
 
+greenhouse has [its own manual](https://vfmod.com/greenhouse/), which also
+covers the other devices it works with. You'll find it at the end of the
+printed version of this manual.
+
 ## When something goes wrong
 
 ### Starting without the script
@@ -131,3 +135,8 @@ onto it. Your scripts are kept.
 
 parterre's iii firmware is GPL-3.0, built on monome's iii. The Open Grid kit,
 its keypad boards and its enclosure are by FREEPOET.
+
+<!-- greenhouse's manual, written once in its repo and shared with achene:
+the PDF pulls it in here, leaving out achene's parts. -->
+
+<!-- include: ../../../greenhouse/docs/manual/Manual.md without=achene -->
